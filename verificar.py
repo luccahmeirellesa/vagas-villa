@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 # ===== EDITE AQUI: data "2027-01-09" ou dia da semana =====
 PREFERENCIAS = [
     {"dia": "sabado", "horarios": ["09:00", "10:00"]},
-    {"dia": "domingo", "horarios": ["09:00"]},
+    {"dia": "domingo", "horarios": ["14:00", "15:00", "16:00"]},
 ]
 SEMANAS = 4
 
