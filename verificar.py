@@ -83,7 +83,8 @@ def verificar(page):
         page.reload()
         page.wait_for_timeout(5000)
         qualquer = re.compile(r"\d{1,2}/\d{1,2}|\d{4}-\d\d-\d\d|\d\s*(de\s+)?(" + "|".join(MESES) + ")", re.I)
-        if not procurar(page, ITEM_DATA, qualquer, 15)[1]:
+        if not procurar(page, ITEM_DATA, qualquer, 60)[1]:
+            print("TEXTO DA TELA:", page.inner_text("body")[:1500])
             raise RuntimeError("Não reconheci datas na página. Ajuste ITEM_DATA.")
         botao, _ = procurar(page, ITEM_DATA, re_data(d), 4)
         if not botao:
@@ -104,6 +105,15 @@ def main():
     try:
         with sync_playwright() as p:
             page = p.chromium.launch().new_page(locale="pt-BR", timezone_id="America/Sao_Paulo")
+            # Diagnóstico: mostra no log o que o site não conseguiu carregar.
+            page.on("response", lambda r: r.status >= 400 and print("HTTP", r.status, r.url.split("?")[0]))
+            page.on("requestfailed", lambda r: print("FALHOU", r.url.split("?")[0], r.failure))
+            page.on("pageerror", lambda e: print("ERRO DA PÁGINA:", e))
+            # Esconde o aviso de cookies (sem aceitar), para não bloquear cliques.
+            page.add_init_script("""addEventListener('DOMContentLoaded', () => {
+                const s = document.createElement('style');
+                s.textContent = '#onetrust-consent-sdk{display:none!important}';
+                document.head.appendChild(s); });""")
             try:
                 saida["vagas"] = verificar(page)
             except Exception:
