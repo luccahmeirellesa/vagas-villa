@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vagas no Villa</title>
+<style>
+:root{color-scheme:light dark;--fundo:#e9f2ec;--texto:#10291c;--campo:#1f6b43;--linha:#fff}
+@media(prefers-color-scheme:dark){:root{--fundo:#0d1f16;--texto:#e6f3ea;--campo:#2b7d52}}
+body{margin:0;background:var(--fundo);color:var(--texto);font:17px/1.5 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.5rem}
+header{background:var(--campo);color:var(--linha);border:3px solid var(--linha);outline:8px solid var(--campo);padding:1.5rem;text-align:center;margin:8px}
+h1{margin:0;font-size:1.8rem}
+li{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.8rem 0;border-bottom:2px solid var(--campo)}
+ul{padding:0}
+a,button{font:inherit;background:var(--campo);color:var(--linha);border:0;padding:.5rem 1rem;border-radius:4px;text-decoration:none;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Vagas no Villa</h1><div id="status" role="status">Carregando…</div></header>
+<p><button id="avisar">Ativar notificações</button></p>
+<ul id="lista"></ul>
+</main>
+<script>
+const URL_INTI = "https://reservaparques.byinti.com/#/event/agendamento-campos-de-futebol-2027";
+const dono = location.hostname.split(".")[0];
+const repo = location.pathname.split("/")[1];
+const fonte = `https://raw.githubusercontent.com/${dono}/${repo}/main/vagas.json`;
+const $ = id => document.getElementById(id);
+let vistas = null;
+
+$("avisar").onclick = async () => {
+  if (!("Notification" in window)) return $("avisar").textContent = "Este navegador não notifica";
+  const r = await Notification.requestPermission();
+  $("avisar").textContent = r === "granted" ? "Notificações ativadas" : "Notificações bloqueadas";
+};
+
+async function atualizar() {
+  try {
+    const d = await (await fetch(fonte + "?t=" + Date.now(), {cache: "no-store"})).json();
+    const quando = new Date(d.verificado).toLocaleString("pt-BR");
+    $("status").textContent = d.erro
+      ? `A verificação de ${quando} falhou. Veja a aba Actions.`
+      : `${d.vagas.length || "Nenhuma"} vaga(s). Verificado em ${quando}.`;
+    $("lista").replaceChildren(...d.vagas.map(v => {
+      const li = document.createElement("li"), texto = document.createElement("span"), a = document.createElement("a");
+      texto.textContent = new Date(v.data + "T12:00").toLocaleDateString("pt-BR",
+        {weekday: "long", day: "2-digit", month: "2-digit"}) + " às " + v.horario;
+      a.href = URL_INTI; a.target = "_blank"; a.textContent = "Reservar";
+      li.append(texto, a);
+      return li;
+    }));
+    const chaves = d.vagas.map(v => v.data + " " + v.horario);
+    const novas = chaves.filter(c => !vistas?.includes(c));
+    if (vistas && novas.length && window.Notification?.permission === "granted")
+      new Notification("Vaga no Villa-Lobos", {body: novas.join(", ")});
+    vistas = chaves;
+  } catch {
+    $("status").textContent = "Ainda não há dados. Rode o workflow na aba Actions.";
+  }
+}
+atualizar();
+setInterval(atualizar, 300000);
+</script>
+</body>
+</html>
